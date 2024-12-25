@@ -1,10 +1,9 @@
 For my own reference, here is a script that converts from noseOfYeti back to plain python/pytest
 
 ```python
+import argparse
 import pathlib
 import re
-
-photons_root = pathlib.Path.home() / "Projects" / "photons"
 
 regexes = {
     "joins": re.compile(r"[- /]"),
@@ -69,32 +68,42 @@ def replace_it(line: str) -> str:
     )
 
 
-for path in (
-    photons_root / "modules" / "tests",
-    *(app / "tests" for app in (photons_root / "apps").iterdir() if app.is_dir()),
-):
-    if path.exists():
-        for root, dirs, files in path.walk():
-            for filename in files:
-                location = root / filename
-                if location.suffix != ".py":
-                    continue
+def make_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--path", type=pathlib.Path, required=True)
+    return parser
 
-                content = location.read_text()
-                if not content.strip():
-                    continue
 
-                lines = content.split("\n")
-                if lines[0].strip() == "# coding: spec":
-                    lines.pop(0)
-                    for i, line in list(enumerate(lines)):
-                        if line.lstrip().startswith('describe "'):
-                            lines[i] = replace_describe(line)
+def main(argv: list[str] | None = None) -> None:
+    args = make_parser()
+    if not args.path.is_dir() or not args.path.exists():
+        raise ValueError("Supply a path that exists")
 
-                        if line.lstrip().startswith('it "'):
-                            lines[i] = replace_it(line)
+    for root, dirs, files in args.path.walk():
+        for filename in files:
+            location = root / filename
+            if location.suffix != ".py":
+                continue
 
-                location.write_text("\n".join(lines))
+            content = location.read_text()
+            if not content.strip():
+                continue
+
+            lines = content.split("\n")
+            if lines[0].strip() == "# coding: spec":
+                lines.pop(0)
+                for i, line in list(enumerate(lines)):
+                    if line.lstrip().startswith('describe "'):
+                        lines[i] = replace_describe(line)
+
+                    if line.lstrip().startswith('it "'):
+                        lines[i] = replace_it(line)
+
+            location.write_text("\n".join(lines))
+
+
+if __name__ == "__main__":
+    main()
 
 ```
 
