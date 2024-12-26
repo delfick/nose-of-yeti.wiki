@@ -13,7 +13,9 @@ regexes = {
     "describe_line": re.compile(
         r'^(?P<indent>\s*)describe "(?P<sentence>[^"]+)"(?P<args>.*):'
     ),
-    "it_line": re.compile(r'^(?P<indent>\s*)it "(?P<sentence>[^"]+)"(?P<args>.*):'),
+    "it_line": re.compile(
+        r'^(?P<indent>\s*)(?P<async>async )?it "(?P<sentence>[^"]+)"(?P<args>.*):'
+    ),
 }
 
 
@@ -63,9 +65,12 @@ def replace_it(line: str) -> str:
     args = "(self)"
     if groups["args"]:
         args = f'(self{groups["args"]})'
-    return (
-        f"{groups['indent']}def test_it_{acceptable(groups['sentence'], False)}{args}:"
-    )
+
+    is_async = ""
+    if groups["async"]:
+        is_async = "async "
+
+    return f"{groups['indent']}{is_async}def test_it_{acceptable(groups['sentence'], False)}{args}:"
 
 
 def make_parser() -> argparse.ArgumentParser:
@@ -75,7 +80,8 @@ def make_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> None:
-    args = make_parser()
+    args = make_parser().parse_args(argv)
+
     if not args.path.is_dir() or not args.path.exists():
         raise ValueError("Supply a path that exists")
 
@@ -96,7 +102,9 @@ def main(argv: list[str] | None = None) -> None:
                     if line.lstrip().startswith('describe "'):
                         lines[i] = replace_describe(line)
 
-                    if line.lstrip().startswith('it "'):
+                    if line.lstrip().startswith('it "') or line.lstrip().startswith(
+                        'async it "'
+                    ):
                         lines[i] = replace_it(line)
 
             location.write_text("\n".join(lines))
